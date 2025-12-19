@@ -1,0 +1,87 @@
+trigger: 
+  branches:
+    include:
+      - main
+      - feature/*
+
+pool: my agent 
+
+stages: 
+  - stage: Build
+    jobs:
+    - job: TerraformInitPlan
+      displayName : Terraform Init and Plan Job
+      steps:
+        - task: TerraformInstaller@1
+          inputs:
+            terraformVersion: 'latest'
+
+        - task: TerraformTask@5
+          displayName: Terraform Init
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            backendServiceArm: 'pipeline-scn'
+            backendAzureRmResourceGroupName: 'pipeline-rg'
+            backendAzureRmStorageAccountName: 'pipelinepractice101'
+            backendAzureRmContainerName: 'backend'
+            backendAzureRmKey: 'tfstate'
+
+        - task: TerraformTask@5
+          displayName: Terraform validate
+          inputs:
+            provider: 'azurerm'
+            command: 'validate'
+        - task: TerraformTask@5
+          displayName: Terraform plan
+          inputs:
+            provider: 'azurerm'
+            command: 'plan'
+            environmentServiceNameAzureRM: 'pipeline-scn'
+
+  - stage: Scanning
+    displayName: Scanning
+    jobs:
+      - job: TFsecscan
+        displayName: TFsec scan
+        steps:
+          - task: tfsec@1
+            inputs:
+              version: 'v1.26.0'
+
+  - stage: Deploy
+    displayName: Deploy   
+    jobs:
+      - job: waitForValidation       
+        displayName: Wait for external validation
+        pool: server 
+        condition: eq(variables['Build.SourceBranchName'], 'main')
+        steps: 
+        - task: ManualValidation@1
+          inputs:
+            notifyUsers: 'binny.bawa5@gmail.com'
+            approvers: 'binny.bawa5@gmail.com'
+            instructions: 'check krke approve krdo'
+
+      - job: TerraformInitApply 
+        displayName: Terraform Init and Apply Job
+        dependsOn: 
+        - waitForValidation
+        condition: eq(variables['Build.SourceBranchName'], 'main')
+        steps:
+          - task: TerraformTask@5
+            displayName: Terraform Init
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              backendServiceArm: 'pipeline-scn'
+              backendAzureRmResourceGroupName: 'pipeline-rg'
+              backendAzureRmStorageAccountName: 'pipelinepractice101'
+              backendAzureRmContainerName: 'backend'
+              backendAzureRmKey: 'tfstate'
+          - task: TerraformTask@5
+            displayName: Terraform apply
+            inputs:
+              provider: 'azurerm'
+              command: 'apply'
+              environmentServiceNameAzureRM: 'pipeline-scn'
