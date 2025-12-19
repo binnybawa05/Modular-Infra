@@ -1,0 +1,9 @@
+variable "rg_details" {}
+variable "storage_details" {}
+variable "vnet_details" {}
+variable "subnet_details" {}
+variable "vms" {}
+variable "bastions" {}
+variable "key_vaults" {}
+variable "sql_db_server" {}
+variable "sql_db" {}
